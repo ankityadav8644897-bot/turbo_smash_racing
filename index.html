@@ -1,0 +1,926 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Turbo Smash Racing — 100 Levels & 20 Cars</title>
+<link href="https://fonts.googleapis.com/css2?family=Russo+One&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0f1230;--panel:#1a1f4a;--ink:#eef0ff;--mute:#9aa1d6;--acc:#ffb400;--line:#2f3680;--hd:"Russo One",Impact,system-ui,sans-serif;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+[hidden]{display:none!important}
+button{font:inherit;cursor:pointer;border:0;border-radius:8px;background:var(--line);color:var(--ink);padding:5px 10px}
+button:disabled{opacity:.4;cursor:not-allowed}
+button:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#gr{height:100%;overflow:auto;padding:0 12px 16px}
+header{position:sticky;top:0;z-index:2;display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--bg);padding:10px 0}
+h1{font:22px var(--hd);margin:0;flex:1 1 200px;letter-spacing:.5px}
+#coins{color:var(--acc);font:19px var(--hd)}
+#levelBadge{font:14px var(--hd);color:#9fe8ff;white-space:nowrap}
+#levelPick{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 8px;font:13px var(--hd);max-width:130px}
+#go,.main{background:var(--acc);color:#1a1200;font-family:var(--hd)}
+#go{padding:9px 18px;font-size:16px}
+.hint{color:var(--mute);font-size:13px;margin:0 0 12px;max-width:85ch}
+#progress{color:#e8eaff;background:#171b42;border:1px solid var(--line);border-radius:9px;padding:9px 11px;margin:0 0 10px}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+.card{display:flex;gap:10px;background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:10px}
+.card.sel{border-color:var(--acc)}
+.card canvas{flex:none;background:#2b3040;border-radius:8px;align-self:flex-start}
+.body{flex:1;min-width:0}
+.top{display:flex;justify-content:space-between;gap:6px;font-family:var(--hd)}
+small{color:var(--mute)}
+.st{display:flex;align-items:center;gap:6px;font-size:12px;margin-top:4px}
+.st span{width:58px;color:var(--mute)}
+.st i{flex:1;height:7px;background:#0009;border-radius:4px;overflow:hidden}
+.st u{display:block;height:100%;background:var(--acc)}
+.st button{font-size:11px;padding:1px 6px;min-width:44px}
+.st em{font-size:11px;color:var(--acc);font-style:normal;min-width:44px;text-align:center}
+.st .statnum{font-size:11px;color:#fff;min-width:22px;text-align:right;font-weight:700}
+.main{width:100%;margin-top:8px;padding:7px}
+#gm{height:100%;display:flex;align-items:center;justify-content:center}
+#st{position:relative}
+#cv{width:100%;height:100%;display:block;touch-action:none;border-radius:10px}
+#ab,#ex{position:absolute;bottom:10px;background:#000b;border:1px solid #fff5;padding:9px 13px}
+#ab{right:10px;color:var(--acc);font-family:var(--hd)}
+#ex{left:10px}
+#res{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;background:#080a22ea;text-align:center;border-radius:10px;padding:16px}
+#res h2{margin:0;font:32px var(--hd)}
+#res p{margin:0}
+#res .big{font:30px var(--hd);color:var(--acc)}
+#res button{width:210px;padding:11px;font-family:var(--hd)}
+#again{background:var(--acc);color:#1a1200}
+@media(max-width:520px){
+h1{font-size:19px}
+header{gap:7px}
+#go{flex:1}
+#levelPick{max-width:115px}
+}
+</style>
+</head>
+<body>
+
+<div id="gr">
+<header>
+<h1>🏎 Turbo Smash Racing</h1>
+<b id="levelBadge">LEVEL 1/100</b>
+<select id="levelPick" aria-label="Choose unlocked level"></select>
+<b id="coins">🪙 100</b>
+<button id="go">Race</button>
+</header>
+
+<p id="progress" class="hint">💾 Progress saves automatically in this browser.</p>
+
+<p class="hint">
+Steer with ← → or A D (drag on touch). Brake with ↓ or S.
+Use your car’s special with Space or the button.
+Each car has its own body kit and special power.
+Collect coins, upgrade your ride and clear all 100 levels!
+</p>
+
+<div id="list"></div>
+</div>
+
+<div id="gm" hidden>
+<div id="st">
+<canvas id="cv" width="360" height="640"></canvas>
+<button id="ex">← Garage</button>
+<button id="ab"></button>
+<div id="res" hidden></div>
+</div>
+</div>
+
+<script>
+'use strict';
+
+const W=360,H=640,RL=30,RR=330,LW=75,MAX_LEVEL=100,K=['s','h','a','p'],L=['Speed','Handling','Armor','Power'];
+
+const CARS=[
+{n:'Rookie',c:'#35d07f',s:5,h:6,a:5,p:3,pr:0,ab:'nitro',v:0},
+{n:'Street Fox',c:'#ff8a2b',s:6,h:7,a:4,p:4,pr:300,ab:'nitro',v:2},
+{n:'Magnetron',c:'#b36bff',s:5,h:6,a:5,p:4,pr:600,ab:'magnet',v:0},
+{n:'Iron Tank',c:'#8a96a8',s:4,h:3,a:10,p:8,pr:900,ab:'smash',v:1},
+{n:'Viper',c:'#ff3b4e',s:8,h:7,a:4,p:5,pr:1300,ab:'missile',v:2},
+{n:'Guardian',c:'#3b8bff',s:6,h:5,a:8,p:5,pr:1700,ab:'shield',v:0},
+{n:'Bulldozer',c:'#ffd21f',s:5,h:4,a:9,p:10,pr:2300,ab:'smash',v:1},
+{n:'Thunder',c:'#f2f5ff',s:9,h:6,a:6,p:7,pr:3200,ab:'missile',v:2},
+{n:'Phantom',c:'#22e0d0',s:8,h:9,a:5,p:5,pr:4300,ab:'shield',v:2},
+{n:'Apex X',c:'#ff4fd8',s:10,h:9,a:7,p:8,pr:6000,ab:'nitro',v:2},
+
+{n:'Neon Drifter',c:'#20f6ff',s:13,h:14,a:8,p:10,pr:7200,ab:'phase',v:3,tag:'ELITE • Ghost Handling'},
+{n:'Inferno GT',c:'#ff5722',s:15,h:10,a:9,p:14,pr:8400,ab:'overdrive',v:4,tag:'ELITE • Flame Boost'},
+{n:'Glacier X',c:'#8eeaff',s:10,h:13,a:17,p:11,pr:9800,ab:'frost',v:5,tag:'ELITE • Arctic Armor'},
+{n:'Titan Crusher',c:'#aab2c5',s:9,h:7,a:19,p:18,pr:11500,ab:'smash',v:6,tag:'HEAVY • Impact Tank'},
+{n:'Cyber Hawk',c:'#a36bff',s:15,h:14,a:11,p:16,pr:13400,ab:'missile',v:7,tag:'ELITE • Missile Hunter'},
+{n:'Volt Runner',c:'#d7ff26',s:18,h:15,a:9,p:13,pr:15400,ab:'overdrive',v:8,tag:'HYPER • Electric Speed'},
+{n:'Solar Flare',c:'#ffb52e',s:15,h:13,a:15,p:16,pr:17800,ab:'pulse',v:9,tag:'HYPER • Energy Pulse'},
+{n:'Shadow Reaper',c:'#65708f',s:17,h:17,a:12,p:15,pr:20500,ab:'phase',v:10,tag:'LEGEND • Shadow Class'},
+{n:'Quantum Beast',c:'#fa55e8',s:18,h:15,a:16,p:19,pr:23500,ab:'repair',v:11,tag:'LEGEND • Quantum Core'},
+{n:'Omega Prime',c:'#f4f7ff',s:20,h:19,a:19,p:20,pr:27500,ab:'pulse',v:12,tag:'MYTHIC • Ultimate Hypercar'}
+];
+
+const AB={
+nitro:{t:'Nitro',i:'🔥',d:2.5,cd:8,x:'Speed burst of +50%'},
+shield:{t:'Shield',i:'🛡️',d:4,cd:11,x:'Takes no damage for 4s'},
+missile:{t:'Missile',i:'🚀',d:0,cd:4,x:'Homing missile, big damage'},
+smash:{t:'Smash',i:'💥',d:3,cd:10,x:'3× ram damage, takes none'},
+magnet:{t:'Magnet',i:'🧲',d:8,cd:12,x:'Pulls in coins from afar'},
+phase:{t:'Phase',i:'👻',d:3.5,cd:10,x:'Ghost mode: ignore crash damage'},
+frost:{t:'Frost',i:'❄️',d:5,cd:13,x:'Slows rival cars for 5 seconds'},
+repair:{t:'Repair',i:'🔧',d:0,cd:15,x:'Instantly restores 45% of your health'},
+pulse:{t:'Pulse',i:'🌟',d:0,cd:13,x:'A powerful energy pulse hits nearby rivals'},
+overdrive:{t:'Overdrive',i:'⚡',d:4,cd:11,x:'High-speed burst with stronger ramming'}
+};
+
+const RT=[
+{c:'#6aa0ff',w:34,h:60,hp:30,dm:8,f:[.45,.7],dr:3,v:0},
+{c:'#c9ced8',w:42,h:84,hp:70,dm:14,f:[.3,.45],dr:7,v:1},
+{c:'#ff5a3c',w:32,h:58,hp:24,dm:10,f:[1.05,1.15],dr:4,v:2,back:1},
+{c:'#9b59ff',w:34,h:60,hp:45,dm:12,f:[.55,.75],dr:5,v:1,aggro:1}
+];
+
+const $=id=>document.getElementById(id);
+const cv=$('cv'),ctx=cv.getContext('2d');
+const KEY='turbo-smash-v2',OLD_KEY='turbo-smash-v1',keys={};
+
+let S,P,rv=[],cn=[],fx=[],ms=[],dist=0,got=0,kills=0,tS=0,tC=0,shake=0,off=0,t=0,state='garage',ptr=null,currentLevel=1,goal=2500;
+
+function clamp(n,a,b){return Math.max(a,Math.min(b,n))}
+function levelGoal(level){return 2500+Math.floor((level-1)/10)*250}
+
+function load(){
+let raw=null;
+try{raw=localStorage.getItem(KEY)||localStorage.getItem(OLD_KEY)}catch(e){}
+try{S=raw?JSON.parse(raw):null}catch(e){S=null}
+
+if(!S||typeof S!=='object')
+S={coins:100,own:[0],sel:0,up:{},level:1,unlockedLevel:1,wins:0,totalKills:0};
+
+S.coins=Number.isFinite(Number(S.coins))?Math.max(0,Math.floor(Number(S.coins))):100;
+S.own=Array.isArray(S.own)?[...new Set(S.own.map(Number).filter(i=>Number.isInteger(i)&&i>=0&&i<CARS.length))]:[0];
+
+if(!S.own.includes(0))S.own.unshift(0);
+S.sel=Number.isInteger(Number(S.sel))&&S.own.includes(Number(S.sel))?Number(S.sel):0;
+S.up=S.up&&typeof S.up==='object'?S.up:{};
+S.unlockedLevel=clamp(Math.floor(Number(S.unlockedLevel||S.level||1)),1,MAX_LEVEL);
+S.level=clamp(Math.floor(Number(S.level||1)),1,S.unlockedLevel);
+S.wins=Math.max(0,Math.floor(Number(S.wins)||0));
+S.totalKills=Math.max(0,Math.floor(Number(S.totalKills)||0));
+save();
+}
+
+function save(){
+try{
+localStorage.setItem(KEY,JSON.stringify(S));
+const el=$('progress');
+if(el)el.dataset.saved='yes';
+}catch(e){
+const el=$('progress');
+if(el)el.dataset.saved='no';
+}
+}
+
+const U=i=>S.up[i]||(S.up[i]=[0,0,0,0]);
+const ef=(i,j)=>CARS[i][K[j]]+U(i)[j]*.8;
+const cost=(i,l)=>Math.round((l+1)*9*(1+i*.2))*10;
+
+const rr=(c,x,y,w,h,r)=>{
+c.beginPath();
+c.roundRect?c.roundRect(x,y,w,h,r):c.rect(x,y,w,h);
+};
+
+function car(c,x,y,w,h,col,v){
+c.save();
+c.translate(x,y);
+c.fillStyle='#0a0a0a';
+
+[[-w/2-3,-h*.32],[w/2-2,-h*.32],[-w/2-3,h*.2],[w/2-2,h*.2]].forEach(p=>c.fillRect(p[0],p[1],5,h*.2));
+
+if(v>=3){c.shadowColor=col;c.shadowBlur=13}
+c.fillStyle=col;
+rr(c,-w/2,-h/2,w,h,9);
+c.fill();
+c.shadowBlur=0;
+
+if(v==2){
+c.fillStyle='rgba(255,255,255,.5)';
+c.fillRect(-3,-h/2+2,6,h-4);
+c.fillStyle='#111';
+c.fillRect(-w/2-1,h/2-2,w+2,5);
+}
+
+if(v==1){
+c.fillStyle='#3a3f4a';
+c.fillRect(-w/2-2,-h/2-5,w+4,8);
+}
+
+c.fillStyle='rgba(10,15,30,.78)';
+rr(c,-w/2+5,-h*.2,w-10,h*.34,5);
+c.fill();
+
+// Special body designs for advanced cars
+if(v>=3){
+c.save();
+
+if(v==3){
+c.fillStyle='#062b43';
+c.fillRect(-w/2-5,h*.22,w+10,5);
+c.fillStyle='#d9ffff';
+c.fillRect(-w*.28,-h*.38,4,h*.72);
+c.fillRect(w*.12,-h*.38,4,h*.72);
+c.fillStyle='#20f6ff';
+c.fillRect(-w/2-5,-h*.42,w+10,4);
+}
+else if(v==4){
+c.fillStyle='#ffcf42';
+c.beginPath();
+c.moveTo(-4,-h*.42);
+c.lineTo(4,-h*.08);
+c.lineTo(-2,h*.08);
+c.lineTo(5,h*.42);
+c.lineTo(-7,h*.12);
+c.lineTo(-1,-h*.08);
+c.closePath();
+c.fill();
+c.fillStyle='#fff0a8';
+c.fillRect(-w/2+3,h*.32,5,7);
+c.fillRect(w/2-8,h*.32,5,7);
+}
+else if(v==5){
+c.fillStyle='#d9fbff';
+c.beginPath();
+c.moveTo(0,-h*.48);
+c.lineTo(w*.27,-h*.16);
+c.lineTo(0,-h*.04);
+c.lineTo(-w*.27,-h*.16);
+c.closePath();
+c.fill();
+c.fillStyle='#40cce8';
+c.fillRect(-w/2-3,-h*.3,4,h*.5);
+c.fillRect(w/2-1,-h*.3,4,h*.5);
+}
+else if(v==6){
+c.fillStyle='#505a6b';
+c.fillRect(-w/2-4,-h*.36,5,h*.72);
+c.fillRect(w/2-1,-h*.36,5,h*.72);
+c.fillStyle='#d5dbe5';
+c.fillRect(-w/2-3,h*.34,w+6,7);
+c.fillStyle='#303746';
+c.fillRect(-w*.28,-h*.4,w*.56,5);
+}
+else if(v==7){
+c.fillStyle='#e4caff';
+c.beginPath();
+c.moveTo(-w/2,-h*.12);
+c.lineTo(-w/2-10,h*.16);
+c.lineTo(-w*.15,h*.12);
+c.lineTo(w/2,h*.12);
+c.lineTo(w/2+10,h*.16);
+c.lineTo(w/2,h*-.12);
+c.closePath();
+c.fill();
+c.fillStyle='#20103b';
+c.fillRect(-3,-h*.42,6,h*.78);
+}
+else if(v==8){
+c.fillStyle='#f5ff85';
+c.beginPath();
+c.moveTo(-5,-h*.42);
+c.lineTo(5,-h*.18);
+c.lineTo(-4,0);
+c.lineTo(5,h*.18);
+c.lineTo(-3,h*.42);
+c.lineTo(-8,h*.42);
+c.lineTo(0,h*.16);
+c.lineTo(-8,0);
+c.lineTo(0,-h*.2);
+c.closePath();
+c.fill();
+c.fillStyle='#111';
+c.fillRect(-w/2-4,h*.28,w+8,5);
+}
+else if(v==9){
+c.fillStyle='#fff1a8';
+c.fillRect(-w*.32,-h*.36,w*.64,h*.5);
+c.strokeStyle='#ff7b18';
+c.lineWidth=2;
+c.strokeRect(-w*.32,-h*.36,w*.64,h*.5);
+c.fillStyle='#fff';
+c.fillRect(-w/2-3,-h*.38,4,h*.28);
+c.fillRect(w/2-1,-h*.38,4,h*.28);
+}
+else if(v==10){
+c.fillStyle='#252b42';
+c.beginPath();
+c.moveTo(-w/2-3,-h*.3);
+c.lineTo(-w/2+4,-h*.48);
+c.lineTo(0,-h*.35);
+c.lineTo(w/2-4,-h*.48);
+c.lineTo(w/2+3,-h*.3);
+c.lineTo(w/2-3,h*.38);
+c.lineTo(-w/2+3,h*.38);
+c.closePath();
+c.fill();
+c.fillStyle='#b7c5ff';
+c.fillRect(-2,-h*.32,4,h*.58);
+}
+else if(v==11){
+c.strokeStyle='#ffd5ff';
+c.lineWidth=3;
+c.beginPath();
+c.moveTo(0,-h*.42);
+c.lineTo(w*.28,-h*.12);
+c.lineTo(0,h*.05);
+c.lineTo(-w*.28,h*.28);
+c.stroke();
+c.fillStyle='#ff8cff';
+c.beginPath();
+c.arc(0,0,5,0,Math.PI*2);
+c.fill();
+}
+else if(v==12){
+c.fillStyle='#c9d5ef';
+c.fillRect(-w/2-5,-h*.28,6,h*.58);
+c.fillRect(w/2-1,-h*.28,6,h*.58);
+c.fillStyle='#fff';
+c.fillRect(-w*.28,-h*.42,5,h*.82);
+c.fillRect(w*.14,-h*.42,5,h*.82);
+c.fillStyle='#ffcf63';
+c.fillRect(-w/2-4,h*.38,w+8,6);
+}
+c.restore();
+}
+
+c.fillStyle='#ffe98a';
+c.fillRect(-w/2+3,-h/2+1,7,4);
+c.fillRect(w/2-10,-h/2+1,7,4);
+c.fillStyle='#ff2a2a';
+c.fillRect(-w/2+3,h/2-5,7,4);
+c.fillRect(w/2-10,h/2-5,7,4);
+c.restore();
+}
+
+function garage(){
+$('coins').textContent='🪙 '+S.coins;
+$('levelBadge').textContent=`LEVEL ${S.level}/${MAX_LEVEL}`;
+$('go').textContent=`Race • Level ${S.level}`;
+
+$('progress').textContent=`🏁 ${S.unlockedLevel}/${MAX_LEVEL} levels unlocked • 🚘 ${CARS.length} cars • 🏆 ${S.wins} wins • 💥 ${S.totalKills} rivals wrecked • 💾 Auto-save is ON (this browser)`;
+
+const lp=$('levelPick');
+lp.innerHTML='';
+
+for(let n=1;n<=MAX_LEVEL;n++){
+const opt=document.createElement('option');
+opt.value=String(n);
+opt.textContent=n<=S.unlockedLevel?`Level ${n}`:`🔒 Level ${n}`;
+opt.disabled=n>S.unlockedLevel;
+lp.append(opt);
+}
+
+lp.value=String(S.level);
+const list=$('list');
+list.innerHTML='';
+
+CARS.forEach((c,i)=>{
+const own=S.own.includes(i),a=AB[c.ab],u=U(i);
+const d=document.createElement('div');
+const k=document.createElement('canvas');
+const b=document.createElement('div');
+
+const tier=c.tag||(i<5?'STREET CLASS':i<10?'PRO CLASS':'ELITE CLASS');
+
+d.className='card'+(S.sel==i?' sel':'');
+k.width=60;
+k.height=96;
+car(k.getContext('2d'),30,48,34,60,c.c,c.v);
+b.className='body';
+
+b.innerHTML=`<div class="top"><span>${c.n}</span><span>${a.i} ${a.t}</span></div><small>${tier} • ${a.x}</small>`+
+K.map((s,j)=>{
+const lv=u[j];
+return `<div class="st"><span>${L[j]}</span><i><u style="width:${Math.min(100,ef(i,j)/22*100)}%"></u></i><b class="statnum">${Math.round(ef(i,j)*10)/10}</b>${own?(lv<5?`<button data-a="up" data-i="${i}" data-k="${j}" ${S.coins<cost(i,lv)?'disabled':''}>+${cost(i,lv)}</button>`:'<em>Max</em>'):''}</div>`;
+}).join('')+
+`<button class="main" data-a="${own?'sel':'buy'}" data-i="${i}" ${!own&&S.coins<c.pr?'disabled':''}>${own?(S.sel==i?'Selected ✓':'Select'):'Buy 🪙'+c.pr}</button>`;
+
+d.append(k,b);
+list.append(d);
+});
+}
+
+$('levelPick').onchange=()=>{
+const n=Number($('levelPick').value);
+if(n>=1&&n<=S.unlockedLevel){
+S.level=n;
+save();
+garage();
+}
+};
+
+$('list').onclick=e=>{
+const b=e.target.closest('button');
+if(!b||b.disabled)return;
+
+const i=+b.dataset.i,a=b.dataset.a;
+
+if(a=='buy'&&S.coins>=CARS[i].pr){
+S.coins-=CARS[i].pr;
+S.own.push(i);
+S.sel=i;
+}
+else if(a=='sel')S.sel=i;
+else if(a=='up'){
+const k=+b.dataset.k,lv=U(i)[k],c=cost(i,lv);
+if(lv<5&&S.coins>=c){
+S.coins-=c;
+U(i)[k]++;
+}
+}
+
+save();
+garage();
+};
+
+function start(){
+const i=S.sel,c=CARS[i];
+currentLevel=S.level;
+goal=levelGoal(currentLevel);
+
+P={
+x:180,y:520,w:34,h:60,v:0,
+mv:190+ef(i,0)*26,
+lat:160+ef(i,1)*40,
+hp:40+ef(i,2)*12,
+pw:ef(i,3),
+c:c.c,cv:c.v,
+ab:{t:c.ab,cd:0,on:0}
+};
+
+P.mh=P.hp;
+rv=[];cn=[];fx=[];ms=[];
+dist=got=kills=shake=off=t=0;
+tS=1;tC=.5;ptr=null;
+
+$('res').hidden=true;
+$('gr').hidden=true;
+$('gm').hidden=false;
+rs();
+state='race';
+}
+
+function toGarage(){
+save();
+state='garage';
+$('gm').hidden=true;
+$('gr').hidden=false;
+garage();
+}
+
+function end(w){
+if(state!='race')return;
+state='over';
+
+const bonus=w?(100+currentLevel*10):0;
+S.coins+=bonus;
+
+if(w){
+S.wins++;
+S.totalKills+=kills;
+
+if(currentLevel<MAX_LEVEL){
+S.unlockedLevel=Math.max(S.unlockedLevel,currentLevel+1);
+S.level=currentLevel+1;
+}else{
+S.unlockedLevel=MAX_LEVEL;
+S.level=MAX_LEVEL;
+}
+}else{
+S.totalKills+=kills;
+}
+
+save();
+
+const r=$('res');
+const heading=w?(currentLevel===MAX_LEVEL?'🏆 Champion!':'🏁 Level Complete!'):'💥 Wrecked!';
+
+const next=w&&currentLevel<MAX_LEVEL?
+`<p>Level ${currentLevel+1} is now unlocked!</p>`:
+w?'<p>You completed all 100 levels!</p>':
+'<p>Upgrade your car and try this level again.</p>';
+
+r.innerHTML=`<h2>${heading}</h2>
+<p>Level: ${currentLevel}/${MAX_LEVEL}</p>
+<p>Distance: ${Math.floor(dist)} / ${goal} m</p>
+<p>Cars destroyed: ${kills}</p>
+<p>Coins collected and auto-saved: ${got}</p>
+${next}
+<p class="big">+🪙 ${bonus} finish bonus</p>
+<button id="again">${w&&currentLevel<MAX_LEVEL?'Play Level '+(currentLevel+1):'Race again'}</button>
+<button id="back">Garage</button>`;
+
+setTimeout(()=>r.hidden=false,w?0:800);
+}
+
+function useAb(){
+if(state!='race'||P.ab.cd>0)return;
+
+const d=AB[P.ab.t],kind=P.ab.t;
+P.ab.cd=d.cd;
+P.ab.on=d.d;
+
+if(kind=='missile')ms.push({x:P.x,y:P.y-36});
+
+if(kind=='repair'){
+P.hp=Math.min(P.mh,P.hp+P.mh*.45);
+spark(P.x,P.y,24,'#72ffae');
+}
+
+if(kind=='pulse'){
+for(const o of rv){
+if(!o.dead&&Math.hypot(o.x-P.x,o.y-P.y)<260){
+hit(o,175+P.pw*5);
+spark(o.x,o.y,18,'#ffdb69');
+}
+}
+spark(P.x,P.y,35,'#9dfaff');
+shake=7;
+}
+}
+
+function spark(x,y,n,col){
+for(let k=0;k<n;k++){
+const a=Math.random()*6.28,s=60+Math.random()*260;
+fx.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,l:.4+Math.random()*.5,c:Math.random()<.3?'#777':col});
+}
+}
+
+function fxu(dt){
+for(const f of fx){
+f.x+=f.vx*dt;
+f.y+=f.vy*dt+(P.v||0)*dt*.5;
+f.l-=dt;
+}
+fx=fx.filter(f=>f.l>0);
+shake=Math.max(0,shake-dt*30);
+}
+
+function hit(o,d){
+o.hp-=d;
+o.fl=.1;
+
+if(o.hp<=0&&!o.dead){
+o.dead=1;
+kills++;
+spark(o.x,o.y,34,'#ff7a1a');
+shake=10;
+
+for(let k=0;k<o.t.dr;k++){
+cn.push({x:o.x+(Math.random()-.5)*60,y:o.y+(Math.random()-.5)*70});
+}
+}
+}
+
+function spawn(){
+const r=Math.random();
+const T=RT[r<.4?0:r<.55?1:r<.75?2:3];
+const x=RL+LW*(Math.random()*4|0)+LW/2;
+const y=T.back?H+100:-100;
+
+if(rv.some(o=>Math.abs(o.x-x)<45&&Math.abs(o.y-y)<160))return;
+
+const difficulty=1+(currentLevel-1)*.018;
+const speedScale=1+(currentLevel-1)*.0022;
+const hp=Math.round(T.hp*(1+dist/5000)*difficulty);
+
+rv.push({
+t:T,x,y,hp,mh:hp,
+v:P.mv*(T.f[0]+Math.random()*(T.f[1]-T.f[0]))*speedScale,
+cd:0,fl:0
+});
+}
+
+function upd(dt){
+const a=P.ab,on=n=>a.on>0&&a.t==n;
+
+t+=dt;
+a.cd=Math.max(0,a.cd-dt);
+a.on=Math.max(0,a.on-dt);
+
+P.v+=(P.mv*(keys.d?.45:1)*(on('nitro')?1.5:1)*(on('overdrive')?1.8:1)-P.v)*Math.min(1,dt*1.5);
+
+let dr=(keys.r?1:0)-(keys.l?1:0);
+
+if(!dr&&ptr!=null)
+dr=Math.max(-1,Math.min(1,(ptr-P.x)/18));
+
+P.x=Math.max(RL+20,Math.min(RR-20,P.x+dr*P.lat*dt));
+
+dist+=P.v*dt/10;
+off=(off+P.v*dt)%160;
+
+if((tS-=dt)<=0){
+const spawnScale=Math.max(.52,1-(currentLevel-1)*.0045);
+tS=Math.max(.5,1.3-dist/4500)*(.8+Math.random()*.5)*spawnScale;
+spawn();
+}
+
+if((tC-=dt)<=0){
+tC=1.1+Math.random()*.8;
+const x=RL+LW*(Math.random()*4|0)+LW/2;
+
+for(let k=0,n=3+(Math.random()*3|0);k<n;k++){
+cn.push({x,y:-20-k*38});
+}
+}
+
+for(const o of rv){
+const rivalSpeed=o.v*(on('frost')?.32:1);
+const vy=P.v-rivalSpeed;
+
+o.y+=vy*dt;
+o.cd-=dt;
+o.fl-=dt;
+
+if(o.t.aggro&&Math.abs(o.y-P.y)<260)
+o.x+=Math.sign(P.x-o.x)*Math.min(Math.abs(P.x-o.x),55*dt);
+
+if(!o.dead&&o.cd<=0&&Math.abs(o.x-P.x)<(o.t.w+P.w)/2-2&&Math.abs(o.y-P.y)<(o.t.h+P.h)/2-4){
+o.cd=.45;
+const rel=Math.abs(vy);
+
+hit(o,P.pw*7*(.6+rel/500)*(on('smash')?3:1)*(on('nitro')?1.3:1)*(on('overdrive')?1.8:1));
+
+if(!on('shield')&&!on('smash')&&!on('phase'))
+P.hp-=o.t.dm*(1+rel/800)*.7*(1+(currentLevel-1)*.008);
+
+P.v*=.92;
+shake=8;
+o.x+=(o.x<P.x?-1:1)*16;
+spark(o.x,o.y,8,'#ffd84a');
+}
+}
+
+for(const m of ms){
+let b=null;
+
+for(const o of rv){
+if(!o.dead&&o.y<m.y&&(!b||m.y-o.y<m.y-b.y))b=o;
+}
+
+if(b)m.x+=Math.sign(b.x-m.x)*Math.min(Math.abs(b.x-m.x),380*dt);
+
+m.y-=720*dt;
+
+for(const o of rv){
+if(!m.d&&!o.dead&&Math.abs(o.x-m.x)<o.t.w/2+8&&Math.abs(o.y-m.y)<o.t.h/2+12){
+m.d=1;
+hit(o,100);
+spark(m.x,m.y,14,'#ff9d2e');
+}
+}
+}
+
+ms=ms.filter(m=>!m.d&&m.y>-60);
+
+for(const c of cn){
+c.y+=P.v*dt;
+const dx=P.x-c.x,dy=P.y-c.y,d=Math.hypot(dx,dy);
+
+if(on('magnet')&&d<220&&d>1){
+c.x+=dx/d*450*dt;
+c.y+=dy/d*450*dt;
+}
+
+if(d<28){
+c.g=1;
+got++;
+S.coins++;
+save();
+}
+}
+
+cn=cn.filter(c=>!c.g&&c.y<H+40);
+rv=rv.filter(o=>!o.dead&&o.y<H+220&&o.y>-260);
+
+fxu(dt);
+
+if(P.hp<=0){
+spark(P.x,P.y,50,'#ff6a2b');
+shake=14;
+end(0);
+}
+else if(dist>=goal){
+end(1);
+}
+}
+
+function draw(){
+const c=ctx,a=P.ab,on=n=>a.on>0&&a.t==n;
+
+c.save();
+
+if(shake>0)
+c.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);
+
+c.fillStyle='#14532d';
+c.fillRect(-20,-20,W+40,H+40);
+c.fillStyle='#166534';
+
+for(let y=-160+off;y<H;y+=160){
+c.fillRect(0,y,RL,80);
+c.fillRect(RR,y,W-RR,80);
+}
+
+c.fillStyle='#2b3040';
+c.fillRect(RL,0,RR-RL,H);
+
+for(let y=-80+off%80;y<H;y+=80){
+c.fillStyle='#e8e8e8';
+c.fillRect(RL-8,y,8,40);
+c.fillRect(RR,y,8,40);
+
+c.fillStyle='#d83a3a';
+c.fillRect(RL-8,y+40,8,40);
+c.fillRect(RR,y+40,8,40);
+
+c.fillStyle='rgba(255,255,255,.45)';
+for(let i=1;i<4;i++)
+c.fillRect(RL+LW*i-2,y,4,40);
+}
+
+for(const o of cn){
+c.fillStyle='#ffc400';
+c.strokeStyle='#b07f00';
+c.lineWidth=2;
+c.beginPath();
+c.ellipse(o.x,o.y,Math.abs(Math.cos(t*5+o.y/50))*9+2,9,0,0,7);
+c.fill();
+c.stroke();
+}
+
+for(const o of rv){
+car(c,o.x,o.y,o.t.w,o.t.h,o.fl>0?'#fff':o.t.c,o.t.v);
+
+if(o.hp<o.mh){
+const y=o.y-o.t.h/2-10;
+c.fillStyle='#000a';
+c.fillRect(o.x-18,y,36,5);
+c.fillStyle='#ff4d5a';
+c.fillRect(o.x-18,y,36*Math.max(0,o.hp/o.mh),5);
+}
+}
+
+for(const m of ms){
+c.fillStyle='#fff';
+c.fillRect(m.x-3,m.y-10,6,20);
+c.fillStyle='#ff9d2e';
+c.fillRect(m.x-2,m.y+10,4,10);
+}
+
+if(P.hp>0){
+if(on('nitro')||on('overdrive')){
+c.fillStyle=on('overdrive')?'#eaff32':'#ff9d2e';
+c.beginPath();
+c.moveTo(P.x-9,P.y+30);
+c.lineTo(P.x,P.y+62+Math.random()*16);
+c.lineTo(P.x+9,P.y+30);
+c.fill();
+}
+
+car(c,P.x,P.y,P.w,P.h,P.c,P.cv);
+
+const au={
+shield:['#50aaff',44],
+smash:['#ffd228',44],
+magnet:['#be6eff',110],
+phase:['#e9a6ff',48],
+frost:['#80edff',58],
+overdrive:['#ff8c35',42]
+}[a.t];
+
+if(a.on>0&&au){
+c.strokeStyle=au[0];
+c.lineWidth=4;
+c.globalAlpha=.8;
+c.beginPath();
+c.arc(P.x,P.y,au[1],0,7);
+c.stroke();
+c.globalAlpha=1;
+}
+}
+
+for(const f of fx){
+c.globalAlpha=Math.min(1,f.l*2);
+c.fillStyle=f.c;
+c.fillRect(f.x-3,f.y-3,6,6);
+}
+
+c.globalAlpha=1;
+c.restore();
+
+c.fillStyle='#0009';
+c.fillRect(0,0,W,46);
+
+c.fillStyle='#fff3';
+c.fillRect(10,8,W-20,6);
+
+c.fillStyle='#ffb400';
+c.fillRect(10,8,(W-20)*Math.min(1,dist/goal),6);
+
+c.fillStyle='#fff3';
+c.fillRect(10,24,130,12);
+
+c.fillStyle=P.hp/P.mh>.3?'#35d07f':'#ff4d5a';
+c.fillRect(10,24,130*Math.max(0,P.hp/P.mh),12);
+
+c.font='bold 14px system-ui,sans-serif';
+c.fillStyle='#fff';
+c.textAlign='left';
+c.fillText('💥 '+kills,150,36);
+c.textAlign='right';
+c.fillText(`L${currentLevel}/${MAX_LEVEL} 🪙 ${got} ${Math.floor(dist)} / ${goal} m`,W-10,36);
+}
+
+let last=0;
+
+function loop(ts){
+requestAnimationFrame(loop);
+const dt=Math.min(.05,(ts-last)/1000||0);
+last=ts;
+
+if(state=='race'){
+upd(dt);
+const a=P.ab,i=AB[a.t],b=$('ab');
+const s=a.cd>0?`${i.i} ${Math.ceil(a.cd)}s`:`${i.i} ${i.t} ready`;
+if(b.textContent!=s)b.textContent=s;
+draw();
+}
+else if(state=='over'){
+fxu(dt);
+draw();
+}
+}
+
+function rs(){
+const g=$('gm');
+const s=Math.min(g.clientWidth/W,g.clientHeight/H);
+$('st').style.width=W*s+'px';
+$('st').style.height=H*s+'px';
+}
+
+const km={
+ArrowLeft:'l',a:'l',A:'l',
+ArrowRight:'r',d:'r',D:'r',
+ArrowDown:'d',s:'d',S:'d'
+};
+
+addEventListener('keydown',e=>{
+if(state!='race')return;
+if(km[e.key]){
+keys[km[e.key]]=1;
+e.preventDefault();
+}
+if(e.key==' '||e.key=='Shift'){
+e.preventDefault();
+useAb();
+}
+});
+
+addEventListener('keyup',e=>{
+if(km[e.key])keys[km[e.key]]=0;
+});
+
+const px=e=>{
+const r=cv.getBoundingClientRect();
+return(e.clientX-r.left)/r.width*W;
+};
+
+cv.onpointerdown=e=>ptr=px(e);
+cv.onpointermove=e=>{if(e.buttons)ptr=px(e)};
+addEventListener('pointerup',()=>ptr=null);
+addEventListener('pointercancel',()=>ptr=null);
+
+$('ab').onclick=useAb;
+$('go').onclick=start;
+addEventListener('resize',rs);
+$('ex').onclick=toGarage;
+
+$('res').onclick=e=>{
+if(e.target.id=='again')start();
+if(e.target.id=='back')toGarage();
+};
+
+addEventListener('pagehide',save);
+document.addEventListener('visibilitychange',()=>{
+if(document.hidden)save();
+});
+
+load();
+garage();
+requestAnimationFrame(loop);
+
+</script>
+</body>
+</html>
